@@ -1,0 +1,50 @@
+// ==UserScript==
+// @name         H3C大讲堂解除离开限制
+// @version      1.0
+// @match        https://learning.h3c.com/volbeacon/study/*
+// @run-at       document-start
+// @grant        none
+// ==/UserScript==
+
+
+(() => {
+  const originalPause = HTMLMediaElement.prototype.pause;
+
+  HTMLMediaElement.prototype.pause = function (...args) {
+    const stack = new Error().stack || "";
+
+    if (/studyCourseActivity/i.test(stack)) {
+      console.debug("[Course video] 已阻止自动暂停");
+      return;
+    }
+
+    return originalPause.apply(this, args);
+  };
+
+  function removePauseNotice() {
+    document.querySelectorAll(".layui-layer.layui-layer-page").forEach(layer => {
+      const text = layer.textContent || "";
+
+      if (!/您的学习已暂停|请点击下方.?继续学习/.test(text)) return;
+
+      // Layui 用相同的 times 值关联弹窗与遮罩。
+      const times = layer.getAttribute("times");
+      layer.remove();
+
+      document.querySelectorAll(".layui-layer-shade").forEach(shade => {
+        if (shade.getAttribute("times") === times) {
+          shade.remove();
+        }
+      });
+
+      console.debug("[Course video] 已移除离开学习区提示");
+    });
+  }
+
+  new MutationObserver(removePauseNotice).observe(document, {
+    childList: true,
+    subtree: true
+  });
+
+  if (document.readyState !== "loading") removePauseNotice();
+})();
